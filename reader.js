@@ -189,7 +189,10 @@ async function buildContents() {
   const all = [];
   for (const item of outline) {
     all.push(item);
-    for (const sub of item.items || []) all.push(sub);
+    for (const sub of item.items || []) {
+      all.push(sub);
+      for (const subsub of sub.items || []) all.push(subsub);
+    }
   }
   const resolved = new Map(
     await Promise.all(all.map(async (it) => [it, await resolveDest(it.dest)]))
@@ -201,13 +204,19 @@ async function buildContents() {
     li.className = "toc-chapter";
     const to = resolved.get(item);
     let title = item.title;
-    if (isChapter && !/^\d+\s/.test(title)) title = `${++chapterNo} ${title}`;
+    if (!/^\d+\s/.test(title)) title = `${++chapterNo} ${title}`;
     li.appendChild(row(title, () => to && goTo(to.page, to.y)));
     if (to) state.marks.push({ to, li, chapterLi: li });
     if (isChapter) {
       const parts = document.createElement("ol");
       parts.className = "toc-parts";
+      // a section's own subsections are listed after it, so every heading in the chapter is in the rail
+      const flat = [];
       for (const sub of item.items) {
+        flat.push(sub);
+        for (const subsub of sub.items || []) flat.push(subsub);
+      }
+      for (const sub of flat) {
         const sli = document.createElement("li");
         const sto = resolved.get(sub);
         sli.appendChild(row(sub.title, () => sto && goTo(sto.page, sto.y)));
