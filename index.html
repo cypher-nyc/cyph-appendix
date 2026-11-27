@@ -4,71 +4,46 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>cyph · appendix</title>
+    <title>cyph · technical appendix</title>
     <link rel="icon" type="image/png" href="favicon.png" />
 
-    <!-- Open Graph + Twitter card — mirrors cyph-deck's unfurl so a texted
-         link shows the same cyph-branded preview. Image is the C·Y·P·H
-         subway-bullet wordmark on black, 1200×630, reused from the
-         already-hosted foundation-fe asset. og:url points at the appendix's
-         own GitHub Pages URL. -->
+    <!-- Link preview: the same cyph card the deck unfurls with. -->
     <meta property="og:image" content="https://cyph.city/logo/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/png" />
-    <meta property="og:title" content="cyph · appendix" />
+    <meta property="og:title" content="cyph · technical appendix" />
     <meta property="og:description" content="Under the hood." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://cypher-nyc.github.io/cyph-appendix/" />
     <meta property="og:site_name" content="cyph" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="cyph · appendix" />
+    <meta name="twitter:title" content="cyph · technical appendix" />
     <meta name="twitter:description" content="Under the hood." />
     <meta name="twitter:image" content="https://cyph.city/logo/og-image.png" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <!-- top HUD: paprika bar, deck chrome (hidden until authed) -->
-    <header class="apx-hud" aria-hidden="true">
-      <span class="apx-logo">
-        <span class="station-bullets" style="margin: 0; gap: 4px">
-          <span class="station-bullet paprika">C</span
-          ><span class="station-bullet cornflower">Y</span
-          ><span class="station-bullet amber">P</span
-          ><span class="station-bullet amaranth">H</span>
-        </span>
-      </span>
-      <nav id="apx-tabs" class="apx-tabs" aria-label="drilldowns"></nav>
-    </header>
-    <div class="apx-progress" aria-hidden="true">
-      <div id="apx-progress-fill" class="apx-progress-fill"></div>
+    <!-- the reader: contents on the ground, the paper beside it (filled once the payload is open) -->
+    <div id="reader" class="reader" hidden>
+      <nav class="rail" aria-label="contents">
+        <div class="rail-title">
+          <div class="rail-mark">cyph</div>
+          <div class="rail-sub">technical appendix</div>
+        </div>
+        <ol id="toc" class="toc"></ol>
+      </nav>
+      <main class="desk">
+        <div id="sheet" class="sheet" aria-label="the appendix"></div>
+      </main>
     </div>
-
-    <!-- decrypted whitepaper drilldowns are injected here -->
-    <main id="deck-root"></main>
-
-    <!-- bottom HUD: prev / title / counter / next -->
-    <footer class="apx-foot" aria-hidden="true">
-      <button id="apx-prev" aria-label="previous drilldown">←</button>
-      <span id="apx-title" class="apx-title"></span>
-      <span id="apx-counter" class="apx-counter">00 / 00</span>
-      <button id="apx-next" aria-label="next drilldown">→</button>
-    </footer>
 
     <!-- password gate -->
     <div id="auth-gate" aria-label="access gate">
       <div class="auth-panel">
-        <div class="station-sign">
-          <div class="station-name">internal · appendix</div>
-          <div class="station-bullets">
-            <span class="station-bullet paprika">C</span
-            ><span class="station-bullet cornflower">Y</span
-            ><span class="station-bullet amber">P</span
-            ><span class="station-bullet amaranth">H</span>
-          </div>
-        </div>
+        <div class="auth-mark">cyph</div>
+        <div class="auth-sub">technical appendix</div>
         <form id="auth-form" autocomplete="off">
           <input
             id="auth-input"
@@ -77,7 +52,7 @@
             autocapitalize="off"
             autocorrect="off"
             spellcheck="false"
-            placeholder="password…"
+            placeholder="password"
           />
           <button type="submit">enter</button>
         </form>
@@ -85,7 +60,7 @@
       </div>
     </div>
 
-    <script src="deck.js"></script>
+    <script type="module" src="reader.js"></script>
     <script src="gate.js"></script>
   </body>
 </html>

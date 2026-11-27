@@ -1,19 +1,18 @@
-/* ═══ cyph-appendix — access gate (real encryption) ═══
-   Unlike the deck's soft email gate, this is genuine protection: the slide
-   content ships only as AES-256-GCM ciphertext (payload.enc.json). The
-   password you type derives the decryption key in-browser via Web Crypto;
-   a wrong password fails the GCM auth tag and nothing is revealed. Even
-   though every file on the public host is downloadable, the content is not
-   readable without the password.
+/* ═══ cyph-appendix: access gate (real encryption) ═══
+   The appendix ships only as AES-256-GCM ciphertext (payload.enc.json): the PDF built from
+   content/latex/ (gitignored), encrypted by build/encrypt.mjs. The password you type derives the key
+   in the browser (Web Crypto, PBKDF2-SHA256); a wrong password fails the GCM tag and reveals nothing.
+   Every file on the public host is downloadable; without the password the appendix is not readable.
 
-   Localhost bypass: when running locally the plaintext content/slides.html
-   exists, so we load it directly — no password, no rebuild — for fast
-   authoring. On the deployed host content/ is absent, so the password gate
-   is the only way in. */
+   Localhost bypass: running locally, content/latex/appendix.pdf exists, so it is read directly with no
+   password and no rebuild. On the deployed host content/ is absent, and the gate is the only way in.
+
+   The decrypted bytes go to reader.js (window.AppendixReader.open), which draws the sheet. */
 
 (function () {
   var host = location.hostname;
   var isLocal = host === "localhost" || host === "127.0.0.1" || host === "";
+  var LOCAL_PDF = "content/latex/appendix.pdf";
 
   var KDF = { iter: 250000, hash: "SHA-256" }; // mirrors build/encrypt.mjs
 
@@ -42,23 +41,35 @@
   }
 
   async function decryptPayload(payload, password) {
-    var salt = bytesFromB64(payload.salt);
-    var iv = bytesFromB64(payload.iv);
-    var ct = bytesFromB64(payload.ct);
-    var key = await deriveKey(password, salt);
-    var pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, ct);
-    return new TextDecoder().decode(pt);
+    if (payload.kind !== "pdf") throw new Error("payload is not the appendix pdf");
+    var key = await deriveKey(password, bytesFromB64(payload.salt));
+    return crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: bytesFromB64(payload.iv) },
+      key,
+      bytesFromB64(payload.ct)
+    );
   }
 
-  function mount(html) {
-    var root = document.getElementById("deck-root");
-    root.innerHTML = html;
+  // reader.js is a module and may load after this script; wait for it.
+  function readerReady() {
+    if (window.AppendixReader) return Promise.resolve(window.AppendixReader);
+    return new Promise(function (resolve) {
+      window.addEventListener(
+        "appendix-reader-ready",
+        function () {
+          resolve(window.AppendixReader);
+        },
+        { once: true }
+      );
+    });
+  }
+
+  async function mount(bytes) {
+    var reader = await readerReady();
     document.body.classList.add("authed");
     var gate = document.getElementById("auth-gate");
     if (gate) gate.remove();
-    if (window.AppendixDeck && window.AppendixDeck.mount) {
-      window.AppendixDeck.mount();
-    }
+    await reader.open(bytes);
   }
 
   async function loadEncrypted() {
@@ -67,10 +78,10 @@
     return res.json();
   }
 
-  async function loadPlaintext() {
-    var res = await fetch("content/slides.html", { cache: "no-store" });
-    if (!res.ok) throw new Error("plaintext not found");
-    return res.text();
+  async function loadLocal() {
+    var res = await fetch(LOCAL_PDF, { cache: "no-store" });
+    if (!res.ok) throw new Error("local pdf not found");
+    return res.arrayBuffer();
   }
 
   function showError(msg) {
@@ -83,16 +94,16 @@
     var input = document.getElementById("auth-input");
     if (btn) btn.disabled = busy;
     if (input) input.disabled = busy;
-    if (btn) btn.textContent = busy ? "decrypting…" : "enter";
+    if (btn) btn.textContent = busy ? "opening" : "enter";
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    // Local authoring: load plaintext directly, skip the gate entirely.
+    // Local authoring: read the built PDF directly, skip the gate.
     if (isLocal) {
-      loadPlaintext()
+      loadLocal()
         .then(mount)
         .catch(function () {
-          showError("no local content/slides.html: create it to author.");
+          showError("no " + LOCAL_PDF + ": run make in content/latex.");
         });
       return;
     }
@@ -108,21 +119,19 @@
         showError("enter the password");
         return;
       }
-      showError(" ");
+      showError(" ");
       setBusy(true);
       loadEncrypted()
         .then(function (payload) {
           return decryptPayload(payload, password);
         })
-        .then(function (html) {
-          mount(html);
-        })
+        .then(mount)
         .catch(function (err) {
           setBusy(false);
-          // GCM failure (wrong password) and fetch failure both land here.
+          var msg = String(err && err.message);
           showError(
-            String(err && err.message).indexOf("payload") !== -1
-              ? "content unavailable: payload.enc.json missing"
+            msg.indexOf("payload") !== -1
+              ? "content unavailable: payload.enc.json missing or out of date"
               : "wrong password"
           );
           input.focus();

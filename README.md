@@ -1,14 +1,13 @@
 # cyph-appendix
 
-The password-gated internal technical appendix to the Cyph pitch deck: whitepaper-style drilldowns shipped only as AES-256-GCM ciphertext (`payload.enc.json`) and decrypted in the browser. Layer: Subsidiary/site.
+The password-gated internal technical appendix to Cyph: an 18-chapter LaTeX document written from the code, shipped only as AES-256-GCM ciphertext (`payload.enc.json`) and drawn in the browser as one sheet of paper, the way the about page (dev.cyph.city/about) shows its whitepaper. Layer: Subsidiary/site.
 
 ## Talks to
 
-Standalone: yes. No platform service, no logger, no shared gate: `gate.js` is this repo's own password gate, not the cyph-deck email gate. Shared things: the cyph-deck look (paprika HUD bars, dark register, station-sign, brand palette) and the one OG card at `https://cyph.city/logo/og-image.png`.
+Standalone: yes. No platform service, no logger, no shared gate: `gate.js` is this repo's own password gate, not the cyph-deck email gate. Shared things: the about page's look (black ground, the paper as one sheet with a drop shadow, Helvetica, the design system's paper tokens copied into `styles.css`) and the one OG card at `https://cyph.city/logo/og-image.png`.
 
 | Service | Direction | Protocol | For what |
 |---|---|---|---|
-| Google Fonts | out | stylesheet link | type |
 | cyph.city (`/logo/og-image.png`) | out | hardcoded `og:image` | link preview |
 | GitHub Pages (`cypher-nyc.github.io/cyph-appendix`) | in | static hosting | serves the repo root from `main` |
 
@@ -16,21 +15,22 @@ Events published/subscribed: none.
 
 ## Stack
 
-- Static HTML, CSS, vanilla JS; Node ESM for the build (`build/encrypt.mjs`, Web Crypto); Python `http.server` for local authoring.
+- The document: LaTeX (LuaLaTeX, TikZ, pgfplots) in `content/latex/`, built with `make` to `content/latex/appendix.pdf`.
+- The page: static HTML, CSS, vanilla JS; pdf.js 4.10.38 vendored in `vendor/pdfjs/` (Apache-2.0) draws the PDF with its text layer and links. Node ESM for the build (`build/encrypt.mjs`, Web Crypto); Python `http.server` for local viewing.
 - Port 4178 for `npm run serve`. No database, no store.
-- Crypto: PBKDF2-SHA256, 250000 iterations, random salt, AES-256-GCM; password from `APPENDIX_PASSWORD` or `--password`.
+- Crypto: PBKDF2-SHA256, 250000 iterations, random salt, AES-256-GCM over the PDF's bytes; password from `APPENDIX_PASSWORD` or `--password`. Payload `v: 2`, `kind: "pdf"`.
 - Deploy target: GitHub Pages, repo root, branch `main`.
 
 ## Layout
 
 ```
-index.html           shell: chrome + gate UI + empty #deck-root
-gate.js              password gate, Web Crypto decrypt, localhost plaintext bypass (KDF params mirror build/encrypt.mjs)
-deck.js              drilldown engine; auto-discovers every <section class="drilldown">, no hardcoded total
-styles.css           deck skin over whitepaper documents (~900px --paper column, code/tables/spec cards)
-build/encrypt.mjs    content/slides.html -> payload.enc.json
-build/pdf.mjs        extracts four drilldowns into a print-ready standalone HTML (node build/pdf.mjs <out.html>)
-content/             gitignored: slides.html (plaintext source) + cyph-appendix-technical.pdf
+index.html           shell: the reader (contents rail + sheet) and the gate
+gate.js              password gate, Web Crypto decrypt, localhost bypass (reads content/latex/appendix.pdf); KDF params mirror build/encrypt.mjs
+reader.js            draws the PDF as one sheet: pages laid out at once, drawn as they near the screen, text layer, in-document links, contents rail from the PDF outline
+styles.css           the about page's ground, sheet and type; pdf.js text-layer rules
+vendor/pdfjs/        pdf.min.mjs + pdf.worker.min.mjs, unmodified (VERSION, LICENSE)
+build/encrypt.mjs    content/latex/appendix.pdf -> payload.enc.json
+content/             gitignored: latex/ (the document's source, figures, Makefile, BRIEF.md) and the old slides.html
 payload.enc.json     the only content that ships
 favicon.png
 ```
@@ -38,25 +38,26 @@ favicon.png
 ## Run / test / lint
 
 ```
-npm run serve                                      # http://localhost:4178, gate bypassed, content/slides.html loads live
-APPENDIX_PASSWORD='...' npm run build              # regenerates payload.enc.json
-node build/pdf.mjs /path/to/out.html               # print-ready HTML of the four named drilldowns
+make -C content/latex                              # build the PDF (figures first); make chapter C=09-matching for one chapter
+npm run serve                                      # http://localhost:4178, gate bypassed, reads content/latex/appendix.pdf
+APPENDIX_PASSWORD='...' npm run build              # regenerates payload.enc.json from the PDF
 ```
+
+To see the gate locally, open `http://localhost.:4178/` (the trailing dot is not a local hostname to `gate.js`), after a build.
 
 No tests, no lint.
 
 ## Rules for changing this repo
 
-- `content/slides.html` is the plaintext source and is gitignored. NEVER commit it. Only `payload.enc.json` ships.
+- `content/` is gitignored and holds the plaintext. NEVER commit it. Only `payload.enc.json` ships. This repo is public.
 - The password is never stored in the repo; pass it via `APPENDIX_PASSWORD` or `--password`.
 - Crypto params live in two places that MUST stay in sync: `build/encrypt.mjs` and `gate.js` (iterations, hash). Bump `V` in the payload if you change them.
-- Re-run the build whenever `content/slides.html` changes; commit `payload.enc.json` with the static files.
-- All files on the host are world-downloadable; images are served unencrypted. A genuinely sensitive diagram goes inline as a base64 data URI inside a slide. `noindex` is not the protection; the encryption is.
-- NO em dashes in copy. User-facing copy is Cash-authored; only make dictated wording changes.
-- A drilldown is `<section class="drilldown" data-chapter="label">`; components are `.kicker`, `.lede`, `.spec-grid` / `.spec-card[.paprika|.cornflower|.amber|.amaranth]`, `.callout`, `.pill`, `<pre><code>`, `<table>`, `<hr>`. Palette is the deck's five brand colors; content on black, no grey boxes.
-- Not the deck's 16:9 `#game-shell`: each drilldown flows to its natural height and scrolls.
+- Re-run `make` and the build whenever the document changes; commit `payload.enc.json` with the static files.
+- All files on the host are world-downloadable. Nothing from the document is served outside the payload: figures live inside the PDF. `noindex` is not the protection; the encryption is.
+- The document is written from the code, never from READMEs; rules for writing a chapter are in `content/latex/BRIEF.md`.
+- NO em dashes in copy. Lowercase headings.
 
 ## Deploy
 
 - GitHub Pages serves the repo root from `main`; a push redeploys. No workflow file, no bucket.
-- Ship = `APPENDIX_PASSWORD='...' npm run build`, commit `payload.enc.json` + `index.html` + `styles.css` + `deck.js` + `gate.js`, push.
+- Ship = `make -C content/latex`, `APPENDIX_PASSWORD='...' npm run build`, commit `payload.enc.json` + `index.html` + `styles.css` + `reader.js` + `gate.js` + `vendor/`, push.

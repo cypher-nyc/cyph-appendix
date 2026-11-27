@@ -1,5 +1,5 @@
-/* ═══ cyph-appendix — content encryptor ═══
-   Reads the plaintext slide source, encrypts it with AES-256-GCM under a
+/* ═══ cyph-appendix: content encryptor ═══
+   Reads the built appendix PDF (content/latex/appendix.pdf; run make in content/latex first), encrypts it with AES-256-GCM under a
    key derived from your password (PBKDF2-SHA256), and writes payload.enc.json
    — the ONLY content artifact that gets committed/deployed. The plaintext
    (content/) is gitignored and never leaves your machine.
@@ -20,10 +20,10 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SRC = join(ROOT, "content", "slides.html");
+const SRC = join(ROOT, "content", "latex", "appendix.pdf");
 const OUT = join(ROOT, "payload.enc.json");
 
-const V = 1;
+const V = 2; // 2: the payload is the appendix PDF (bytes), drawn by reader.js
 const KDF_ITERATIONS = 250000;
 const KDF_HASH = "SHA-256";
 
@@ -70,9 +70,9 @@ async function main() {
 
   let plaintext;
   try {
-    plaintext = await readFile(SRC, "utf8");
+    plaintext = await readFile(SRC);
   } catch {
-    console.error(`✗ could not read ${SRC}\n  create content/slides.html first.`);
+    console.error(`✗ could not read ${SRC}\n  run make in content/latex first.`);
     process.exit(1);
   }
 
@@ -82,11 +82,12 @@ async function main() {
   const ct = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
-    new TextEncoder().encode(plaintext)
+    plaintext
   );
 
   const payload = {
     v: V,
+    kind: "pdf",
     kdf: "PBKDF2",
     hash: KDF_HASH,
     iter: KDF_ITERATIONS,

@@ -20,8 +20,9 @@ ciphertext in `payload.enc.json`. The password derives the key in-browser
 (PBKDF2-SHA256, 250k iters, random salt) — a wrong password fails the GCM auth
 tag and reveals nothing.
 
-- **`content/slides.html` is the plaintext source and is gitignored. NEVER
-  commit it.** Only `payload.enc.json` ships.
+- **`content/` (the LaTeX source in `content/latex/` and its built
+  `appendix.pdf`) is the plaintext and is gitignored. NEVER commit it.** Only
+  `payload.enc.json` ships.
 - The password is never stored in the repo. It's passed to the build via
   `APPENDIX_PASSWORD` env or `--password`.
 - Crypto params live in two places that MUST stay in sync: `build/encrypt.mjs`
@@ -29,10 +30,11 @@ tag and reveals nothing.
 
 ## Workflow
 
-- **Author**: `npm run serve` → http://localhost:4178. Localhost bypasses the
-  gate and loads `content/slides.html` live. Edit + refresh.
+- **Author**: edit `content/latex/`, `make -C content/latex`, then
+  `npm run serve` → http://localhost:4178. Localhost bypasses the gate and
+  reads `content/latex/appendix.pdf`. Rebuild + refresh.
 - **Deploy**: `APPENDIX_PASSWORD='…' npm run build` regenerates
-  `payload.enc.json`; commit it + the static files; push → Pages redeploys.
+  `payload.enc.json` from the PDF; commit it + the static files; push → Pages redeploys.
 
 ## Files
 
